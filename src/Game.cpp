@@ -2,7 +2,7 @@
 #include <iostream>
 
 Game::Game()
-    : window(sf::VideoMode(500, 550), "Морской бой - Расстановка")
+    : window(sf::VideoMode(500, 550), "SeaBattle ship placement")
     , isRunning(true) {
 
     window.setFramerateLimit(60);
