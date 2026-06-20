@@ -9,15 +9,9 @@ enum class CellState {
     Miss
 };
 
-enum class PlacementState {
-    Placing,
-    Playing
-};
-
 struct ShipInfo {
     int size;
     bool isPlaced;
-    sf::Color color;
 };
 
 class Board {
@@ -25,38 +19,37 @@ public:
     Board();
     void reset();
     bool handleClick(int x, int y);
-    void draw(sf::RenderWindow& window);
-    void drawPreview(sf::RenderWindow& window, int mouseX, int mouseY);
+    void draw(sf::RenderWindow& window, int offsetX);
+    void drawPreview(sf::RenderWindow& window, int mouseX, int mouseY, int offsetX);
     bool isAllShipsPlaced() const;
-    void setPlacementState(PlacementState state);
-    PlacementState getPlacementState() const;
-    void clearShips();
+    void hideShips();
+    void showShips();
 
     int getCurrentShipSize() const;
-    int getCurrentShipIndex() const;  // НОВЫЙ МЕТОД
+    int getCurrentShipIndex() const;
     bool getIsHorizontal() const;
     void toggleOrientation();
     void setCurrentShipIndex(int index);
     int getRemainingShips() const;
     std::vector<ShipInfo> getShipsList() const;
 
-    sf::Vector2i getCellAt(int x, int y) const;
+    sf::Vector2i getCellAt(int x, int y, int offsetX) const;
+    bool checkWin() const;
 
 private:
     static const int SIZE = 10;
     static const int CELL_SIZE = 40;
-    static const int OFFSET_X = 50;
     static const int OFFSET_Y = 50;
 
     std::vector<std::vector<CellState>> grid;
     sf::RectangleShape cellShape;
-    PlacementState state;
+    bool shipsVisible;
 
     std::vector<ShipInfo> ships;
     int currentShipIndex;
     bool isHorizontal;
 
-    void drawCell(sf::RenderWindow& window, int row, int col, CellState state, sf::Color color);
+    void drawCell(sf::RenderWindow& window, int row, int col, int offsetX, CellState state, sf::Color color);
     bool isValidPlacement(int row, int col, int size, bool horizontal) const;
     bool placeShip(int row, int col, int size, bool horizontal);
     void updateShipsList();

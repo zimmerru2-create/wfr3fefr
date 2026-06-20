@@ -1,58 +1,39 @@
 #include "Board.h"
-#include <iostream>
 
 Board::Board() {
     cellShape.setSize(sf::Vector2f(CELL_SIZE - 2, CELL_SIZE - 2));
     cellShape.setOutlineThickness(1);
     cellShape.setOutlineColor(sf::Color::Black);
-    state = PlacementState::Placing;
     isHorizontal = true;
+    shipsVisible = true;
     reset();
 }
 
 void Board::reset() {
     grid.assign(SIZE, std::vector<CellState>(SIZE, CellState::Empty));
-    state = PlacementState::Placing;
     isHorizontal = true;
+    shipsVisible = true;
     currentShipIndex = 0;
     updateShipsList();
 }
 
 void Board::updateShipsList() {
     ships = {
-        {4, false, sf::Color(200, 100, 100)},
-        {3, false, sf::Color(100, 200, 100)},
-        {3, false, sf::Color(100, 200, 100)},
-        {2, false, sf::Color(100, 100, 200)},
-        {2, false, sf::Color(100, 100, 200)},
-        {2, false, sf::Color(100, 100, 200)},
-        {1, false, sf::Color(200, 200, 100)},
-        {1, false, sf::Color(200, 200, 100)},
-        {1, false, sf::Color(200, 200, 100)},
-        {1, false, sf::Color(200, 200, 100)}
+        {4, false}, {3, false}, {3, false},
+        {2, false}, {2, false}, {2, false},
+        {1, false}, {1, false}, {1, false}, {1, false}
     };
     currentShipIndex = 0;
 }
 
 void Board::setCurrentShipIndex(int index) {
-    if (index >= 0 && index < ships.size() && !ships[index].isPlaced) {
+    if (index >= 0 && index < static_cast<int>(ships.size()) && !ships[index].isPlaced) {
         currentShipIndex = index;
     }
 }
 
 std::vector<ShipInfo> Board::getShipsList() const {
     return ships;
-}
-
-void Board::clearShips() {
-    for (int r = 0; r < SIZE; ++r) {
-        for (int c = 0; c < SIZE; ++c) {
-            if (grid[r][c] == CellState::Ship) {
-                grid[r][c] = CellState::Empty;
-            }
-        }
-    }
-    updateShipsList();
 }
 
 bool Board::isAllShipsPlaced() const {
@@ -62,20 +43,13 @@ bool Board::isAllShipsPlaced() const {
     return true;
 }
 
-void Board::setPlacementState(PlacementState newState) {
-    state = newState;
-}
-
-PlacementState Board::getPlacementState() const {
-    return state;
-}
-
 int Board::getCurrentShipSize() const {
-    if (currentShipIndex < ships.size()) {
+    if (currentShipIndex < static_cast<int>(ships.size())) {
         return ships[currentShipIndex].size;
     }
     return 0;
 }
+
 int Board::getCurrentShipIndex() const {
     return currentShipIndex;
 }
@@ -96,8 +70,16 @@ int Board::getRemainingShips() const {
     return remaining;
 }
 
-sf::Vector2i Board::getCellAt(int x, int y) const {
-    int col = (x - OFFSET_X) / CELL_SIZE;
+void Board::hideShips() {
+    shipsVisible = false;
+}
+
+void Board::showShips() {
+    shipsVisible = true;
+}
+
+sf::Vector2i Board::getCellAt(int x, int y, int offsetX) const {
+    int col = (x - offsetX) / CELL_SIZE;
     int row = (y - OFFSET_Y) / CELL_SIZE;
     return { row, col };
 }
@@ -138,8 +120,7 @@ bool Board::placeShip(int row, int col, int size, bool horizontal) {
 
     ships[currentShipIndex].isPlaced = true;
 
-    // Находим следующий неразмещенный корабль
-    for (int i = 0; i < ships.size(); ++i) {
+    for (int i = 0; i < static_cast<int>(ships.size()); ++i) {
         if (!ships[i].isPlaced) {
             currentShipIndex = i;
             return true;
@@ -150,46 +131,40 @@ bool Board::placeShip(int row, int col, int size, bool horizontal) {
 }
 
 bool Board::handleClick(int x, int y) {
-    auto [row, col] = getCellAt(x, y);
+    int offsetX = 50;
+    auto [row, col] = getCellAt(x, y, offsetX);
 
     if (row < 0 || row >= SIZE || col < 0 || col >= SIZE) {
         return false;
     }
 
-    if (state == PlacementState::Placing) {
-        if (isAllShipsPlaced()) {
-            return false;
-        }
-
+    // Если есть корабли для расстановки
+    if (!isAllShipsPlaced()) {
         int shipSize = getCurrentShipSize();
-
         if (placeShip(row, col, shipSize, isHorizontal)) {
             return true;
         }
-        else {
-            return false;
-        }
+        return false;
     }
 
-    if (state == PlacementState::Playing) {
-        CellState& cell = grid[row][col];
+    // Режим игры - стрельба
+    CellState& cell = grid[row][col];
 
-        if (cell == CellState::Ship) {
-            cell = CellState::Hit;
-            return true;
-        }
-        else if (cell == CellState::Empty) {
-            cell = CellState::Miss;
-            return true;
-        }
+    if (cell == CellState::Ship) {
+        cell = CellState::Hit;
+        return true;
+    }
+    else if (cell == CellState::Empty) {
+        cell = CellState::Miss;
+        return true;
     }
 
     return false;
 }
 
-void Board::drawCell(sf::RenderWindow& window, int row, int col, CellState state, sf::Color color) {
+void Board::drawCell(sf::RenderWindow& window, int row, int col, int offsetX, CellState state, sf::Color color) {
     cellShape.setPosition(
-        static_cast<float>(OFFSET_X + col * CELL_SIZE + 1),
+        static_cast<float>(offsetX + col * CELL_SIZE + 1),
         static_cast<float>(OFFSET_Y + row * CELL_SIZE + 1)
     );
 
@@ -210,12 +185,12 @@ void Board::drawCell(sf::RenderWindow& window, int row, int col, CellState state
     window.draw(cellShape);
 }
 
-void Board::drawPreview(sf::RenderWindow& window, int mouseX, int mouseY) {
-    if (state != PlacementState::Placing || isAllShipsPlaced()) {
+void Board::drawPreview(sf::RenderWindow& window, int mouseX, int mouseY, int offsetX) {
+    if (isAllShipsPlaced()) {
         return;
     }
 
-    auto [row, col] = getCellAt(mouseX, mouseY);
+    auto [row, col] = getCellAt(mouseX, mouseY, offsetX);
 
     if (row < 0 || row >= SIZE || col < 0 || col >= SIZE) {
         return;
@@ -231,7 +206,7 @@ void Board::drawPreview(sf::RenderWindow& window, int mouseX, int mouseY) {
 
         if (r < SIZE && c < SIZE) {
             cellShape.setPosition(
-                static_cast<float>(OFFSET_X + c * CELL_SIZE + 1),
+                static_cast<float>(offsetX + c * CELL_SIZE + 1),
                 static_cast<float>(OFFSET_Y + r * CELL_SIZE + 1)
             );
             cellShape.setFillColor(color);
@@ -240,20 +215,29 @@ void Board::drawPreview(sf::RenderWindow& window, int mouseX, int mouseY) {
     }
 }
 
-void Board::draw(sf::RenderWindow& window) {
+void Board::draw(sf::RenderWindow& window, int offsetX) {
     for (int row = 0; row < SIZE; ++row) {
         for (int col = 0; col < SIZE; ++col) {
             CellState state = grid[row][col];
             sf::Color color = sf::Color(100, 100, 200);
 
-            // Проверяем, есть ли корабль в этой клетке
-            if (state == CellState::Ship) {
-                color = sf::Color(100, 100, 200);
-                drawCell(window, row, col, state, color);
+            if (state == CellState::Ship && !shipsVisible) {
+                drawCell(window, row, col, offsetX, CellState::Empty, sf::Color::White);
             }
             else {
-                drawCell(window, row, col, state, sf::Color::White);
+                drawCell(window, row, col, offsetX, state, color);
             }
         }
     }
+}
+
+bool Board::checkWin() const {
+    for (int r = 0; r < SIZE; ++r) {
+        for (int c = 0; c < SIZE; ++c) {
+            if (grid[r][c] == CellState::Ship) {
+                return false;
+            }
+        }
+    }
+    return true;
 }
