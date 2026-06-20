@@ -84,6 +84,13 @@ sf::Vector2i Board::getCellAt(int x, int y, int offsetX) const {
     return { row, col };
 }
 
+CellState Board::getCellState(int row, int col) const {
+    if (row >= 0 && row < SIZE && col >= 0 && col < SIZE) {
+        return grid[row][col];
+    }
+    return CellState::Empty;
+}
+
 bool Board::isValidPlacement(int row, int col, int size, bool horizontal) const {
     if (horizontal) {
         if (col + size > SIZE) return false;
@@ -147,19 +154,31 @@ bool Board::handleClick(int x, int y) {
         return false;
     }
 
-    // Режим игры - стрельба
+    return false;
+}
+
+bool Board::shootAt(int x, int y, int offsetX) {
+    auto [row, col] = getCellAt(x, y, offsetX);
+
+    if (row < 0 || row >= SIZE || col < 0 || col >= SIZE) {
+        return false;
+    }
+
     CellState& cell = grid[row][col];
+
+    // Нельзя стрелять в уже отмеченную клетку
+    if (cell == CellState::Hit || cell == CellState::Miss) {
+        return false;
+    }
 
     if (cell == CellState::Ship) {
         cell = CellState::Hit;
-        return true;
+        return true;  // Попал
     }
-    else if (cell == CellState::Empty) {
+    else {
         cell = CellState::Miss;
-        return true;
+        return false; // Промах
     }
-
-    return false;
 }
 
 void Board::drawCell(sf::RenderWindow& window, int row, int col, int offsetX, CellState state, sf::Color color) {
@@ -213,6 +232,28 @@ void Board::drawPreview(sf::RenderWindow& window, int mouseX, int mouseY, int of
             window.draw(cellShape);
         }
     }
+}
+
+void Board::drawShootPreview(sf::RenderWindow& window, int mouseX, int mouseY, int offsetX) {
+    auto [row, col] = getCellAt(mouseX, mouseY, offsetX);
+
+    if (row < 0 || row >= SIZE || col < 0 || col >= SIZE) {
+        return;
+    }
+
+    // Проверяем, не стреляли ли уже в эту клетку
+    CellState state = grid[row][col];
+    if (state == CellState::Hit || state == CellState::Miss) {
+        return;
+    }
+
+    // Зелёная подсветка для прицеливания
+    cellShape.setPosition(
+        static_cast<float>(offsetX + col * CELL_SIZE + 1),
+        static_cast<float>(OFFSET_Y + row * CELL_SIZE + 1)
+    );
+    cellShape.setFillColor(sf::Color(100, 255, 100, 128));
+    window.draw(cellShape);
 }
 
 void Board::draw(sf::RenderWindow& window, int offsetX) {

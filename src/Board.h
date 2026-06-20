@@ -21,9 +21,11 @@ public:
     bool handleClick(int x, int y);
     void draw(sf::RenderWindow& window, int offsetX);
     void drawPreview(sf::RenderWindow& window, int mouseX, int mouseY, int offsetX);
+    void drawShootPreview(sf::RenderWindow& window, int mouseX, int mouseY, int offsetX);
     bool isAllShipsPlaced() const;
     void hideShips();
     void showShips();
+    bool shootAt(int x, int y, int offsetX);  // Новый метод для выстрела
 
     int getCurrentShipSize() const;
     int getCurrentShipIndex() const;
@@ -35,6 +37,7 @@ public:
 
     sf::Vector2i getCellAt(int x, int y, int offsetX) const;
     bool checkWin() const;
+    CellState getCellState(int row, int col) const;
 
 private:
     static const int SIZE = 10;

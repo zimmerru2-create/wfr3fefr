@@ -1,6 +1,7 @@
 #pragma once
 #include <SFML/Graphics.hpp>
 #include "Board.h"
+#include <chrono>
 
 enum class GameState {
     Player1Confirm,
@@ -11,6 +12,8 @@ enum class GameState {
     Player1Turn,
     Player2TurnConfirm,
     Player2Turn,
+    Player1Hit,
+    Player2Hit,
     GameOver
 };
 
@@ -26,6 +29,8 @@ private:
     void updateInfoText();
     void drawShipList(sf::RenderWindow& window, Board& board, int offsetX);
     void resetGame();
+    void switchToPlayer2Turn();
+    void switchToPlayer1Turn();
 
     sf::RenderWindow window;
     Board player1Board;
@@ -39,4 +44,8 @@ private:
     sf::Text buttonText;
     bool showPreview;
     sf::Vector2i mousePos;
+
+    // Для задержки
+    std::chrono::steady_clock::time_point lastShotTime;
+    bool waitingForDelay;
 };
