@@ -14,7 +14,8 @@ enum class GameState {
     Player2Turn,
     Player1Hit,
     Player2Hit,
-    GameOver
+    GameOver,
+    WaitingForTurn
 };
 
 class Game {
@@ -45,7 +46,10 @@ private:
     bool showPreview;
     sf::Vector2i mousePos;
 
-    // Для задержки
-    std::chrono::steady_clock::time_point lastShotTime;
-    bool waitingForDelay;
+    // Для задержки без блокировки
+    std::chrono::steady_clock::time_point waitStartTime;
+    bool isWaiting;
+    float waitDuration;
+    GameState nextStateAfterWait;
+    int waitingPlayer;
 };

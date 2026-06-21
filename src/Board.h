@@ -6,12 +6,25 @@ enum class CellState {
     Empty,
     Ship,
     Hit,
-    Miss
+    Miss,
+    Sunk,
+    Blocked
 };
 
 struct ShipInfo {
     int size;
     bool isPlaced;
+};
+
+struct ShipSegment {
+    int row;
+    int col;
+    bool isHit;
+};
+
+struct Ship {
+    std::vector<ShipSegment> segments;
+    bool isSunk;
 };
 
 class Board {
@@ -25,7 +38,8 @@ public:
     bool isAllShipsPlaced() const;
     void hideShips();
     void showShips();
-    bool shootAt(int x, int y, int offsetX);  // Новый метод для выстрела
+    bool shootAt(int x, int y, int offsetX);
+    bool canShoot(int x, int y, int offsetX) const;
 
     int getCurrentShipSize() const;
     int getCurrentShipIndex() const;
@@ -39,13 +53,17 @@ public:
     bool checkWin() const;
     CellState getCellState(int row, int col) const;
 
+    void setFont(const sf::Font& f);
+
 private:
     static const int SIZE = 10;
     static const int CELL_SIZE = 40;
     static const int OFFSET_Y = 50;
 
     std::vector<std::vector<CellState>> grid;
+    std::vector<Ship> shipsData;
     sf::RectangleShape cellShape;
+    sf::Font font;
     bool shipsVisible;
 
     std::vector<ShipInfo> ships;
@@ -56,4 +74,7 @@ private:
     bool isValidPlacement(int row, int col, int size, bool horizontal) const;
     bool placeShip(int row, int col, int size, bool horizontal);
     void updateShipsList();
+    void checkAndSinkShip(int row, int col);
+    void blockAroundShip(int row, int col);
+    bool isAdjacentToShip(int row, int col) const;
 };

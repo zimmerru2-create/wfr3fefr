@@ -11,6 +11,7 @@ Board::Board() {
 
 void Board::reset() {
     grid.assign(SIZE, std::vector<CellState>(SIZE, CellState::Empty));
+    shipsData.clear();
     isHorizontal = true;
     shipsVisible = true;
     currentShipIndex = 0;
@@ -24,6 +25,11 @@ void Board::updateShipsList() {
         {1, false}, {1, false}, {1, false}, {1, false}
     };
     currentShipIndex = 0;
+    shipsData.clear();
+}
+
+void Board::setFont(const sf::Font& f) {
+    font = f;
 }
 
 void Board::setCurrentShipIndex(int index) {
@@ -91,6 +97,19 @@ CellState Board::getCellState(int row, int col) const {
     return CellState::Empty;
 }
 
+bool Board::canShoot(int x, int y, int offsetX) const {
+    auto [row, col] = getCellAt(x, y, offsetX);
+
+    if (row < 0 || row >= SIZE || col < 0 || col >= SIZE) {
+        return false;
+    }
+
+    CellState state = grid[row][col];
+
+    // Можно стрелять только в пустые клетки или клетки с кораблями
+    return (state == CellState::Empty || state == CellState::Ship);
+}
+
 bool Board::isValidPlacement(int row, int col, int size, bool horizontal) const {
     if (horizontal) {
         if (col + size > SIZE) return false;
@@ -116,15 +135,22 @@ bool Board::placeShip(int row, int col, int size, bool horizontal) {
         return false;
     }
 
+    Ship newShip;
+    newShip.isSunk = false;
+
     for (int i = 0; i < size; ++i) {
-        if (horizontal) {
-            grid[row][col + i] = CellState::Ship;
-        }
-        else {
-            grid[row + i][col] = CellState::Ship;
-        }
+        int r = row + (horizontal ? 0 : i);
+        int c = col + (horizontal ? i : 0);
+        grid[r][c] = CellState::Ship;
+
+        ShipSegment seg;
+        seg.row = r;
+        seg.col = c;
+        seg.isHit = false;
+        newShip.segments.push_back(seg);
     }
 
+    shipsData.push_back(newShip);
     ships[currentShipIndex].isPlaced = true;
 
     for (int i = 0; i < static_cast<int>(ships.size()); ++i) {
@@ -137,6 +163,62 @@ bool Board::placeShip(int row, int col, int size, bool horizontal) {
     return true;
 }
 
+bool Board::isAdjacentToShip(int row, int col) const {
+    for (int dr = -1; dr <= 1; ++dr) {
+        for (int dc = -1; dc <= 1; ++dc) {
+            int r = row + dr;
+            int c = col + dc;
+            if (r >= 0 && r < SIZE && c >= 0 && c < SIZE) {
+                if (grid[r][c] == CellState::Ship || grid[r][c] == CellState::Hit) {
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+
+void Board::blockAroundShip(int row, int col) {
+    for (int dr = -1; dr <= 1; ++dr) {
+        for (int dc = -1; dc <= 1; ++dc) {
+            int r = row + dr;
+            int c = col + dc;
+            if (r >= 0 && r < SIZE && c >= 0 && c < SIZE) {
+                if (grid[r][c] == CellState::Empty) {
+                    grid[r][c] = CellState::Blocked;
+                }
+            }
+        }
+    }
+}
+
+void Board::checkAndSinkShip(int row, int col) {
+    for (auto& ship : shipsData) {
+        for (auto& seg : ship.segments) {
+            if (seg.row == row && seg.col == col) {
+                seg.isHit = true;
+
+                bool allHit = true;
+                for (const auto& s : ship.segments) {
+                    if (!s.isHit) {
+                        allHit = false;
+                        break;
+                    }
+                }
+
+                if (allHit) {
+                    ship.isSunk = true;
+                    for (const auto& s : ship.segments) {
+                        grid[s.row][s.col] = CellState::Sunk;
+                        blockAroundShip(s.row, s.col);
+                    }
+                }
+                return;
+            }
+        }
+    }
+}
+
 bool Board::handleClick(int x, int y) {
     int offsetX = 50;
     auto [row, col] = getCellAt(x, y, offsetX);
@@ -145,7 +227,6 @@ bool Board::handleClick(int x, int y) {
         return false;
     }
 
-    // Если есть корабли для расстановки
     if (!isAllShipsPlaced()) {
         int shipSize = getCurrentShipSize();
         if (placeShip(row, col, shipSize, isHorizontal)) {
@@ -166,18 +247,19 @@ bool Board::shootAt(int x, int y, int offsetX) {
 
     CellState& cell = grid[row][col];
 
-    // Нельзя стрелять в уже отмеченную клетку
-    if (cell == CellState::Hit || cell == CellState::Miss) {
+    if (cell == CellState::Hit || cell == CellState::Miss ||
+        cell == CellState::Sunk || cell == CellState::Blocked) {
         return false;
     }
 
     if (cell == CellState::Ship) {
         cell = CellState::Hit;
-        return true;  // Попал
+        checkAndSinkShip(row, col);
+        return true;
     }
     else {
         cell = CellState::Miss;
-        return false; // Промах
+        return false;
     }
 }
 
@@ -195,13 +277,57 @@ void Board::drawCell(sf::RenderWindow& window, int row, int col, int offsetX, Ce
         cellShape.setFillColor(color);
         break;
     case CellState::Hit:
-        cellShape.setFillColor(sf::Color::Red);
+        cellShape.setFillColor(sf::Color(200, 200, 255));
         break;
     case CellState::Miss:
         cellShape.setFillColor(sf::Color(150, 150, 150));
         break;
+    case CellState::Sunk:
+        cellShape.setFillColor(sf::Color(200, 50, 50));
+        break;
+    case CellState::Blocked:
+        cellShape.setFillColor(sf::Color(80, 80, 80));
+        break;
     }
     window.draw(cellShape);
+
+    // Буква X для Hit (красная)
+    if (state == CellState::Hit) {
+        sf::Text xText;
+        xText.setFont(font);
+        xText.setString("X");
+        xText.setCharacterSize(26);
+        xText.setFillColor(sf::Color::Red);
+        xText.setStyle(sf::Text::Bold);
+
+        float centerX = static_cast<float>(offsetX + col * CELL_SIZE + CELL_SIZE / 2);
+        float centerY = static_cast<float>(OFFSET_Y + row * CELL_SIZE + CELL_SIZE / 2);
+        sf::FloatRect textBounds = xText.getLocalBounds();
+        xText.setPosition(
+            centerX - textBounds.width / 2,
+            centerY - textBounds.height / 2 - 2
+        );
+        window.draw(xText);
+    }
+
+    // Буква X для Sunk (чёрная)
+    if (state == CellState::Sunk) {
+        sf::Text xText;
+        xText.setFont(font);
+        xText.setString("X");
+        xText.setCharacterSize(26);
+        xText.setFillColor(sf::Color::Black);
+        xText.setStyle(sf::Text::Bold);
+
+        float centerX = static_cast<float>(offsetX + col * CELL_SIZE + CELL_SIZE / 2);
+        float centerY = static_cast<float>(OFFSET_Y + row * CELL_SIZE + CELL_SIZE / 2);
+        sf::FloatRect textBounds = xText.getLocalBounds();
+        xText.setPosition(
+            centerX - textBounds.width / 2,
+            centerY - textBounds.height / 2 - 2
+        );
+        window.draw(xText);
+    }
 }
 
 void Board::drawPreview(sf::RenderWindow& window, int mouseX, int mouseY, int offsetX) {
@@ -241,13 +367,13 @@ void Board::drawShootPreview(sf::RenderWindow& window, int mouseX, int mouseY, i
         return;
     }
 
-    // Проверяем, не стреляли ли уже в эту клетку
     CellState state = grid[row][col];
-    if (state == CellState::Hit || state == CellState::Miss) {
+
+    if (state == CellState::Hit || state == CellState::Miss ||
+        state == CellState::Sunk || state == CellState::Blocked) {
         return;
     }
 
-    // Зелёная подсветка для прицеливания
     cellShape.setPosition(
         static_cast<float>(offsetX + col * CELL_SIZE + 1),
         static_cast<float>(OFFSET_Y + row * CELL_SIZE + 1)
