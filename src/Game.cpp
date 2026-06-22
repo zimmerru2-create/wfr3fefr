@@ -1,17 +1,25 @@
 #include "Game.h"
+#include <random>
 
 Game::Game()
     : window(sf::VideoMode(1000, 720), "Sea Battle", sf::Style::Close)
-    , gameState(GameState::Player1Confirm)
+    , gameState(GameState::MainMenu)
+    , gameMode(GameMode::PvP)
     , isRunning(true)
     , showPreview(false)
     , isWaiting(false)
     , waitDuration(0.8f)
-    , waitingPlayer(1) {
+    , waitingPlayer(1)
+    , showRandomResult(false)
+    , clickCooldown(false)
+    , processingClick(false)
+    , showComputerShot(false)
+    , computerHitCount(0)
+    , isHunting(false)
+    , huntStep(0) {
 
     window.setFramerateLimit(60);
 
-    // Загружаем шрифт
     bool fontLoaded = false;
     if (font.loadFromFile("C:/Windows/Fonts/arial.ttf")) {
         fontLoaded = true;
@@ -20,22 +28,47 @@ Game::Game()
         fontLoaded = true;
     }
 
-    // Передаём шрифт в доски (для буквы X)
     player1Board.setFont(font);
     player2Board.setFont(font);
 
     infoText.setFont(font);
-    infoText.setCharacterSize(32);
+    infoText.setCharacterSize(36);
     infoText.setFillColor(sf::Color::Yellow);
-    infoText.setPosition(350, 100);
+    infoText.setPosition(350, 150);
+    infoText.setString("SEA BATTLE");
 
     instructionText.setFont(font);
-    instructionText.setCharacterSize(20);
+    instructionText.setCharacterSize(24);
     instructionText.setFillColor(sf::Color::White);
-    instructionText.setPosition(300, 170);
+    instructionText.setPosition(350, 220);
+    instructionText.setString("Choose game mode:");
+
+    pvpButton.setSize(sf::Vector2f(300, 60));
+    pvpButton.setPosition(350, 300);
+    pvpButton.setFillColor(sf::Color(0, 150, 200));
+    pvpButton.setOutlineThickness(2);
+    pvpButton.setOutlineColor(sf::Color::White);
+
+    pvpButtonText.setFont(font);
+    pvpButtonText.setCharacterSize(28);
+    pvpButtonText.setFillColor(sf::Color::White);
+    pvpButtonText.setPosition(420, 318);
+    pvpButtonText.setString("PLAYER vs PLAYER");
+
+    pveButton.setSize(sf::Vector2f(300, 60));
+    pveButton.setPosition(350, 400);
+    pveButton.setFillColor(sf::Color(200, 100, 0));
+    pveButton.setOutlineThickness(2);
+    pveButton.setOutlineColor(sf::Color::White);
+
+    pveButtonText.setFont(font);
+    pveButtonText.setCharacterSize(28);
+    pveButtonText.setFillColor(sf::Color::White);
+    pveButtonText.setPosition(405, 418);
+    pveButtonText.setString("PLAYER vs COMPUTER");
 
     button.setSize(sf::Vector2f(250, 60));
-    button.setPosition(375, 300);
+    button.setPosition(375, 350);
     button.setFillColor(sf::Color(0, 150, 0));
     button.setOutlineThickness(2);
     button.setOutlineColor(sf::Color::White);
@@ -43,8 +76,56 @@ Game::Game()
     buttonText.setFont(font);
     buttonText.setCharacterSize(24);
     buttonText.setFillColor(sf::Color::White);
-    buttonText.setPosition(410, 318);
+    buttonText.setPosition(410, 368);
     buttonText.setString("I AM PLAYER 1");
+
+    randomButton.setSize(sf::Vector2f(200, 50));
+    randomButton.setPosition(30, 620);
+    randomButton.setFillColor(sf::Color(0, 100, 200));
+    randomButton.setOutlineThickness(2);
+    randomButton.setOutlineColor(sf::Color::White);
+
+    randomButtonText.setFont(font);
+    randomButtonText.setCharacterSize(18);
+    randomButtonText.setFillColor(sf::Color::White);
+    randomButtonText.setPosition(50, 635);
+    randomButtonText.setString("RANDOM");
+
+    resetPlacementButton.setSize(sf::Vector2f(200, 50));
+    resetPlacementButton.setPosition(250, 620);
+    resetPlacementButton.setFillColor(sf::Color(200, 50, 50));
+    resetPlacementButton.setOutlineThickness(2);
+    resetPlacementButton.setOutlineColor(sf::Color::White);
+
+    resetPlacementText.setFont(font);
+    resetPlacementText.setCharacterSize(18);
+    resetPlacementText.setFillColor(sf::Color::White);
+    resetPlacementText.setPosition(290, 635);
+    resetPlacementText.setString("RESET");
+
+    confirmPlacementButton.setSize(sf::Vector2f(200, 50));
+    confirmPlacementButton.setPosition(470, 620);
+    confirmPlacementButton.setFillColor(sf::Color(0, 200, 100));
+    confirmPlacementButton.setOutlineThickness(2);
+    confirmPlacementButton.setOutlineColor(sf::Color::White);
+
+    confirmPlacementText.setFont(font);
+    confirmPlacementText.setCharacterSize(18);
+    confirmPlacementText.setFillColor(sf::Color::White);
+    confirmPlacementText.setPosition(510, 635);
+    confirmPlacementText.setString("CONFIRM");
+
+    startBattleButton.setSize(sf::Vector2f(200, 50));
+    startBattleButton.setPosition(400, 500);
+    startBattleButton.setFillColor(sf::Color(200, 150, 0));
+    startBattleButton.setOutlineThickness(2);
+    startBattleButton.setOutlineColor(sf::Color::White);
+
+    startBattleText.setFont(font);
+    startBattleText.setCharacterSize(20);
+    startBattleText.setFillColor(sf::Color::White);
+    startBattleText.setPosition(420, 515);
+    startBattleText.setString("START BATTLE!");
 
     resetGame();
 }
@@ -52,22 +133,339 @@ Game::Game()
 void Game::resetGame() {
     player1Board.reset();
     player2Board.reset();
-    gameState = GameState::Player1Confirm;
+    gameState = GameState::MainMenu;
     player1Board.showShips();
     player2Board.showShips();
     isWaiting = false;
     waitingPlayer = 1;
+    showRandomResult = false;
+    clickCooldown = false;
+    processingClick = false;
+    showComputerShot = false;
+    computerHitCount = 0;
+
+    hitCells.clear();
+    possibleTargets.clear();
+    isHunting = false;
+    huntDirection = { 0, 0 };
+    huntStep = 0;
+
     updateInfoText();
 }
 
-void Game::switchToPlayer2Turn() {
-    gameState = GameState::Player2TurnConfirm;
+void Game::resetPlacement(Board& board) {
+    board.reset();
+    board.showShips();
+    showRandomResult = false;
     updateInfoText();
 }
 
-void Game::switchToPlayer1Turn() {
-    gameState = GameState::Player1TurnConfirm;
-    updateInfoText();
+void Game::randomPlacement(Board& board) {
+    board.reset();
+
+    std::vector<int> shipSizes = { 4, 3, 3, 2, 2, 2, 1, 1, 1, 1 };
+
+    std::random_device rd;
+    std::mt19937 gen(rd());
+    std::uniform_int_distribution<> dis(0, 9);
+    std::uniform_int_distribution<> disDir(0, 1);
+
+    board.showShips();
+
+    for (int size : shipSizes) {
+        bool placed = false;
+        int attempts = 0;
+
+        while (!placed && attempts < 1000) {
+            int row = dis(gen);
+            int col = dis(gen);
+            bool horizontal = disDir(gen) == 0;
+
+            if (board.placeShip(row, col, size, horizontal)) {
+                placed = true;
+            }
+            attempts++;
+        }
+    }
+
+    board.setCurrentShipIndex(0);
+    showRandomResult = true;
+}
+
+bool Game::computerSmartShoot() {
+    std::random_device rd;
+    std::mt19937 gen(rd());
+    std::uniform_int_distribution<> dis(0, 9);
+
+    int row, col;
+    bool validShot = false;
+    int attempts = 0;
+
+    if (!possibleTargets.empty()) {
+        row = possibleTargets[0].x;
+        col = possibleTargets[0].y;
+        possibleTargets.erase(possibleTargets.begin());
+
+        int offsetX = 50;
+        int x = offsetX + col * 40 + 20;
+        int y = 50 + row * 40 + 20;
+
+        if (player1Board.canShoot(x, y, offsetX)) {
+            validShot = true;
+        }
+        else {
+            return computerSmartShoot();
+        }
+    }
+
+    if (!validShot) {
+        while (!validShot && attempts < 100) {
+            row = dis(gen);
+            col = dis(gen);
+
+            int offsetX = 50;
+            int x = offsetX + col * 40 + 20;
+            int y = 50 + row * 40 + 20;
+
+            if (player1Board.canShoot(x, y, offsetX)) {
+                validShot = true;
+            }
+            attempts++;
+        }
+    }
+
+    if (!validShot) {
+        showComputerShot = false;
+        isHunting = false;
+        hitCells.clear();
+        possibleTargets.clear();
+        gameState = GameState::Player1Turn;
+        updateInfoText();
+        return false;
+    }
+
+    int offsetX = 50;
+    int x = offsetX + col * 40 + 20;
+    int y = 50 + row * 40 + 20;
+
+    lastComputerShot.x = row;
+    lastComputerShot.y = col;
+    showComputerShot = true;
+
+    bool hit = player1Board.shootAt(x, y, offsetX);
+
+    if (hit) {
+        hitCells.push_back({ row, col });
+
+        bool shipSunk = true;
+        for (int dr = -1; dr <= 1; ++dr) {
+            for (int dc = -1; dc <= 1; ++dc) {
+                if (dr == 0 && dc == 0) continue;
+                int r = row + dr;
+                int c = col + dc;
+                if (r >= 0 && r < 10 && c >= 0 && c < 10) {
+                    CellState state = player1Board.getCellState(r, c);
+                    if (state == CellState::Ship) {
+                        shipSunk = false;
+                        break;
+                    }
+                }
+            }
+            if (!shipSunk) break;
+        }
+
+        if (shipSunk) {
+            hitCells.clear();
+            possibleTargets.clear();
+            isHunting = false;
+        }
+        else {
+            if (hitCells.size() == 1) {
+                sf::Vector2i dirs[] = { {-1,0}, {1,0}, {0,-1}, {0,1} };
+                for (auto dir : dirs) {
+                    int r = row + dir.x;
+                    int c = col + dir.y;
+                    if (r >= 0 && r < 10 && c >= 0 && c < 10) {
+                        int offsetX2 = 50;
+                        int x2 = offsetX2 + c * 40 + 20;
+                        int y2 = 50 + r * 40 + 20;
+                        if (player1Board.canShoot(x2, y2, offsetX2)) {
+                            possibleTargets.push_back({ r, c });
+                        }
+                    }
+                }
+                isHunting = true;
+            }
+            else if (hitCells.size() >= 2) {
+                bool sameRow = true;
+                bool sameCol = true;
+                int firstRow = hitCells[0].x;
+                int firstCol = hitCells[0].y;
+
+                for (auto cell : hitCells) {
+                    if (cell.x != firstRow) sameRow = false;
+                    if (cell.y != firstCol) sameCol = false;
+                }
+
+                possibleTargets.clear();
+
+                if (sameRow) {
+                    int minCol = 999, maxCol = -1;
+                    for (auto cell : hitCells) {
+                        if (cell.y < minCol) minCol = cell.y;
+                        if (cell.y > maxCol) maxCol = cell.y;
+                    }
+
+                    if (minCol > 0) {
+                        int r = firstRow;
+                        int c = minCol - 1;
+                        int offsetX2 = 50;
+                        int x2 = offsetX2 + c * 40 + 20;
+                        int y2 = 50 + r * 40 + 20;
+                        if (player1Board.canShoot(x2, y2, offsetX2)) {
+                            possibleTargets.push_back({ r, c });
+                        }
+                    }
+
+                    if (maxCol < 9) {
+                        int r = firstRow;
+                        int c = maxCol + 1;
+                        int offsetX2 = 50;
+                        int x2 = offsetX2 + c * 40 + 20;
+                        int y2 = 50 + r * 40 + 20;
+                        if (player1Board.canShoot(x2, y2, offsetX2)) {
+                            possibleTargets.push_back({ r, c });
+                        }
+                    }
+
+                    if (possibleTargets.empty()) {
+                        int firstHitRow = hitCells[0].x;
+                        int firstHitCol = hitCells[0].y;
+
+                        if (firstHitRow > 0) {
+                            int r = firstHitRow - 1;
+                            int c = firstHitCol;
+                            int offsetX2 = 50;
+                            int x2 = offsetX2 + c * 40 + 20;
+                            int y2 = 50 + r * 40 + 20;
+                            if (player1Board.canShoot(x2, y2, offsetX2)) {
+                                possibleTargets.push_back({ r, c });
+                            }
+                        }
+                        if (firstHitRow < 9) {
+                            int r = firstHitRow + 1;
+                            int c = firstHitCol;
+                            int offsetX2 = 50;
+                            int x2 = offsetX2 + c * 40 + 20;
+                            int y2 = 50 + r * 40 + 20;
+                            if (player1Board.canShoot(x2, y2, offsetX2)) {
+                                possibleTargets.push_back({ r, c });
+                            }
+                        }
+                    }
+
+                }
+                else if (sameCol) {
+                    int minRow = 999, maxRow = -1;
+                    for (auto cell : hitCells) {
+                        if (cell.x < minRow) minRow = cell.x;
+                        if (cell.x > maxRow) maxRow = cell.x;
+                    }
+
+                    if (minRow > 0) {
+                        int r = minRow - 1;
+                        int c = firstCol;
+                        int offsetX2 = 50;
+                        int x2 = offsetX2 + c * 40 + 20;
+                        int y2 = 50 + r * 40 + 20;
+                        if (player1Board.canShoot(x2, y2, offsetX2)) {
+                            possibleTargets.push_back({ r, c });
+                        }
+                    }
+
+                    if (maxRow < 9) {
+                        int r = maxRow + 1;
+                        int c = firstCol;
+                        int offsetX2 = 50;
+                        int x2 = offsetX2 + c * 40 + 20;
+                        int y2 = 50 + r * 40 + 20;
+                        if (player1Board.canShoot(x2, y2, offsetX2)) {
+                            possibleTargets.push_back({ r, c });
+                        }
+                    }
+
+                    if (possibleTargets.empty()) {
+                        int firstHitRow = hitCells[0].x;
+                        int firstHitCol = hitCells[0].y;
+
+                        if (firstHitCol > 0) {
+                            int r = firstHitRow;
+                            int c = firstHitCol - 1;
+                            int offsetX2 = 50;
+                            int x2 = offsetX2 + c * 40 + 20;
+                            int y2 = 50 + r * 40 + 20;
+                            if (player1Board.canShoot(x2, y2, offsetX2)) {
+                                possibleTargets.push_back({ r, c });
+                            }
+                        }
+                        if (firstHitCol < 9) {
+                            int r = firstHitRow;
+                            int c = firstHitCol + 1;
+                            int offsetX2 = 50;
+                            int x2 = offsetX2 + c * 40 + 20;
+                            int y2 = 50 + r * 40 + 20;
+                            if (player1Board.canShoot(x2, y2, offsetX2)) {
+                                possibleTargets.push_back({ r, c });
+                            }
+                        }
+                    }
+                }
+                isHunting = true;
+            }
+        }
+
+        if (player1Board.checkWin()) {
+            gameState = GameState::GameOver;
+            infoText.setString("COMPUTER WINS!");
+            instructionText.setString("Press R to restart");
+            return true;
+        }
+
+        gameState = GameState::ComputerTurn;
+        isWaiting = true;
+        waitStartTime = std::chrono::steady_clock::now();
+        waitDuration = 0.5f;
+        nextStateAfterWait = GameState::ComputerTurn;
+        updateInfoText();
+        return true;
+
+    }
+    else {
+        showComputerShot = false;
+
+        if (isHunting && !possibleTargets.empty()) {
+            gameState = GameState::Player1Turn;
+            updateInfoText();
+            return false;
+        }
+
+        if (isHunting && possibleTargets.empty()) {
+            isHunting = false;
+            hitCells.clear();
+            possibleTargets.clear();
+            gameState = GameState::Player1Turn;
+            updateInfoText();
+            return false;
+        }
+
+        gameState = GameState::Player1Turn;
+        updateInfoText();
+        return false;
+    }
+}
+
+void Game::computerTurn() {
+    computerSmartShoot();
 }
 
 void Game::run() {
@@ -84,6 +482,11 @@ void Game::updateInfoText() {
     std::string buttonLabel;
 
     switch (gameState) {
+    case GameState::MainMenu:
+        text = "SEA BATTLE";
+        instruction = "Choose game mode:";
+        return;
+
     case GameState::Player1Confirm:
         text = "PLAYER 1";
         instruction = "Press the button when you are ready";
@@ -92,7 +495,7 @@ void Game::updateInfoText() {
 
     case GameState::Player1Placement:
         text = "PLAYER 1 - Place your ships";
-        instruction = "Click on board to place | SPACE to rotate | R to restart";
+        instruction = "Click on board | SPACE to rotate | Use buttons below";
         buttonLabel = "";
         break;
 
@@ -104,19 +507,25 @@ void Game::updateInfoText() {
 
     case GameState::Player2Placement:
         text = "PLAYER 2 - Place your ships";
-        instruction = "Click on board to place | SPACE to rotate | R to restart";
+        instruction = "Click on board | SPACE to rotate | Use buttons below";
         buttonLabel = "";
         break;
 
     case GameState::Player1TurnConfirm:
         text = "PLAYER 1 - Your turn!";
-        instruction = "Press the button to start shooting";
-        buttonLabel = "START BATTLE!";
+        instruction = "Press START BATTLE to begin";
+        buttonLabel = "";
         break;
 
     case GameState::Player1Turn:
-        text = "PLAYER 1 - Your turn!";
-        instruction = "Click on RIGHT board (enemy) to shoot";
+        if (gameMode == GameMode::PvP) {
+            text = "PLAYER 1 - Your turn!";
+            instruction = "Click on RIGHT board (enemy) to shoot";
+        }
+        else {
+            text = "PLAYER 1 - Your turn!";
+            instruction = "Click on RIGHT board (computer) to shoot";
+        }
         buttonLabel = "";
         break;
 
@@ -134,8 +543,8 @@ void Game::updateInfoText() {
 
     case GameState::Player2TurnConfirm:
         text = "PLAYER 2 - Your turn!";
-        instruction = "Press the button to start shooting";
-        buttonLabel = "START BATTLE!";
+        instruction = "Press START BATTLE to begin";
+        buttonLabel = "";
         break;
 
     case GameState::Player2Turn:
@@ -147,6 +556,12 @@ void Game::updateInfoText() {
     case GameState::Player2Hit:
         text = "PLAYER 2 - HIT!";
         instruction = "You hit! Shoot again!";
+        buttonLabel = "";
+        break;
+
+    case GameState::ComputerTurn:
+        text = "COMPUTER is shooting...";
+        instruction = "";
         buttonLabel = "";
         break;
 
@@ -211,16 +626,60 @@ void Game::handleEvents() {
             mousePos.y = event.mouseMove.y;
             showPreview = true;
 
-            if (gameState == GameState::Player1Confirm ||
-                gameState == GameState::Player2Confirm ||
-                gameState == GameState::Player1TurnConfirm ||
-                gameState == GameState::Player2TurnConfirm) {
+            if (gameState == GameState::MainMenu) {
+                if (pvpButton.getGlobalBounds().contains(static_cast<float>(mousePos.x), static_cast<float>(mousePos.y))) {
+                    pvpButton.setFillColor(sf::Color(0, 200, 255));
+                }
+                else {
+                    pvpButton.setFillColor(sf::Color(0, 150, 200));
+                }
 
+                if (pveButton.getGlobalBounds().contains(static_cast<float>(mousePos.x), static_cast<float>(mousePos.y))) {
+                    pveButton.setFillColor(sf::Color(255, 150, 0));
+                }
+                else {
+                    pveButton.setFillColor(sf::Color(200, 100, 0));
+                }
+            }
+
+            if (gameState == GameState::Player1Confirm || gameState == GameState::Player2Confirm) {
                 if (button.getGlobalBounds().contains(static_cast<float>(mousePos.x), static_cast<float>(mousePos.y))) {
                     button.setFillColor(sf::Color(0, 200, 0));
                 }
                 else {
                     button.setFillColor(sf::Color(0, 150, 0));
+                }
+            }
+
+            if (gameState == GameState::Player1TurnConfirm || gameState == GameState::Player2TurnConfirm) {
+                if (startBattleButton.getGlobalBounds().contains(static_cast<float>(mousePos.x), static_cast<float>(mousePos.y))) {
+                    startBattleButton.setFillColor(sf::Color(255, 200, 0));
+                }
+                else {
+                    startBattleButton.setFillColor(sf::Color(200, 150, 0));
+                }
+            }
+
+            if (gameState == GameState::Player1Placement || gameState == GameState::Player2Placement) {
+                if (randomButton.getGlobalBounds().contains(static_cast<float>(mousePos.x), static_cast<float>(mousePos.y))) {
+                    randomButton.setFillColor(sf::Color(0, 150, 255));
+                }
+                else {
+                    randomButton.setFillColor(sf::Color(0, 100, 200));
+                }
+
+                if (resetPlacementButton.getGlobalBounds().contains(static_cast<float>(mousePos.x), static_cast<float>(mousePos.y))) {
+                    resetPlacementButton.setFillColor(sf::Color(255, 80, 80));
+                }
+                else {
+                    resetPlacementButton.setFillColor(sf::Color(200, 50, 50));
+                }
+
+                if (confirmPlacementButton.getGlobalBounds().contains(static_cast<float>(mousePos.x), static_cast<float>(mousePos.y))) {
+                    confirmPlacementButton.setFillColor(sf::Color(0, 255, 150));
+                }
+                else {
+                    confirmPlacementButton.setFillColor(sf::Color(0, 200, 100));
                 }
             }
         }
@@ -243,120 +702,243 @@ void Game::handleEvents() {
 
         if (event.type == sf::Event::MouseButtonPressed) {
             if (event.mouseButton.button == sf::Mouse::Left) {
+                if (clickCooldown || processingClick) {
+                    return;
+                }
+                processingClick = true;
+
                 int x = event.mouseButton.x;
                 int y = event.mouseButton.y;
 
-                // Кнопки подтверждения
+                if (gameState == GameState::MainMenu) {
+                    if (pvpButton.getGlobalBounds().contains(static_cast<float>(x), static_cast<float>(y))) {
+                        gameMode = GameMode::PvP;
+                        gameState = GameState::Player1Confirm;
+                        updateInfoText();
+                        processingClick = false;
+                        return;
+                    }
+                    if (pveButton.getGlobalBounds().contains(static_cast<float>(x), static_cast<float>(y))) {
+                        gameMode = GameMode::PvE;
+                        randomPlacement(player2Board);
+                        player2Board.hideShips();
+                        gameState = GameState::Player1Confirm;
+                        updateInfoText();
+                        processingClick = false;
+                        return;
+                    }
+                }
+
                 if (gameState == GameState::Player1Confirm) {
                     if (button.getGlobalBounds().contains(static_cast<float>(x), static_cast<float>(y))) {
                         gameState = GameState::Player1Placement;
+                        showRandomResult = false;
                         updateInfoText();
+                        processingClick = false;
+                        return;
                     }
                 }
                 else if (gameState == GameState::Player2Confirm) {
                     if (button.getGlobalBounds().contains(static_cast<float>(x), static_cast<float>(y))) {
                         gameState = GameState::Player2Placement;
+                        showRandomResult = false;
                         updateInfoText();
+                        processingClick = false;
+                        return;
                     }
                 }
                 else if (gameState == GameState::Player1TurnConfirm) {
-                    if (button.getGlobalBounds().contains(static_cast<float>(x), static_cast<float>(y))) {
+                    if (startBattleButton.getGlobalBounds().contains(static_cast<float>(x), static_cast<float>(y))) {
                         gameState = GameState::Player1Turn;
                         updateInfoText();
+                        processingClick = false;
+                        return;
                     }
                 }
                 else if (gameState == GameState::Player2TurnConfirm) {
-                    if (button.getGlobalBounds().contains(static_cast<float>(x), static_cast<float>(y))) {
+                    if (startBattleButton.getGlobalBounds().contains(static_cast<float>(x), static_cast<float>(y))) {
                         gameState = GameState::Player2Turn;
                         updateInfoText();
+                        processingClick = false;
+                        return;
                     }
                 }
 
-                // Расстановка кораблей
-                else if (gameState == GameState::Player1Placement) {
-                    bool result = player1Board.handleClick(x, y);
-                    if (result) {
+                if (gameState == GameState::Player1Placement) {
+                    if (randomButton.getGlobalBounds().contains(static_cast<float>(x), static_cast<float>(y))) {
+                        randomPlacement(player1Board);
                         updateInfoText();
+                        processingClick = false;
+                        return;
+                    }
+                    if (resetPlacementButton.getGlobalBounds().contains(static_cast<float>(x), static_cast<float>(y))) {
+                        resetPlacement(player1Board);
+                        processingClick = false;
+                        return;
+                    }
+                    if (confirmPlacementButton.getGlobalBounds().contains(static_cast<float>(x), static_cast<float>(y))) {
                         if (player1Board.isAllShipsPlaced()) {
-                            gameState = GameState::Player2Confirm;
+                            if (gameMode == GameMode::PvP) {
+                                gameState = GameState::Player2Confirm;
+                            }
+                            else {
+                                gameState = GameState::Player1TurnConfirm;
+                            }
                             player1Board.hideShips();
+                            showRandomResult = false;
                             updateInfoText();
                         }
+                        processingClick = false;
+                        return;
                     }
+                    if (!showRandomResult) {
+                        player1Board.handleClick(x, y);
+                        updateInfoText();
+                    }
+                    processingClick = false;
+                    return;
                 }
                 else if (gameState == GameState::Player2Placement) {
-                    bool result = player2Board.handleClick(x, y);
-                    if (result) {
+                    if (randomButton.getGlobalBounds().contains(static_cast<float>(x), static_cast<float>(y))) {
+                        randomPlacement(player2Board);
                         updateInfoText();
+                        processingClick = false;
+                        return;
+                    }
+                    if (resetPlacementButton.getGlobalBounds().contains(static_cast<float>(x), static_cast<float>(y))) {
+                        resetPlacement(player2Board);
+                        processingClick = false;
+                        return;
+                    }
+                    if (confirmPlacementButton.getGlobalBounds().contains(static_cast<float>(x), static_cast<float>(y))) {
                         if (player2Board.isAllShipsPlaced()) {
                             gameState = GameState::Player1TurnConfirm;
                             player2Board.hideShips();
+                            showRandomResult = false;
                             updateInfoText();
                         }
+                        processingClick = false;
+                        return;
                     }
+                    if (!showRandomResult) {
+                        player2Board.handleClick(x, y);
+                        updateInfoText();
+                    }
+                    processingClick = false;
+                    return;
                 }
 
-                // ИГРА
-                else if (gameState == GameState::Player1Turn || gameState == GameState::Player1Hit) {
-                    if (x >= 520) {
-                        if (player2Board.canShoot(x, y, 520)) {
-                            player2Board.showShips();
-                            bool hit = player2Board.shootAt(x, y, 520);
-                            player2Board.hideShips();
+                // PvP режим
+                if (gameMode == GameMode::PvP) {
+                    if ((gameState == GameState::Player1Turn || gameState == GameState::Player1Hit) && !isWaiting) {
+                        if (x >= 520) {
+                            if (player2Board.canShoot(x, y, 520)) {
+                                player2Board.showShips();
+                                bool hit = player2Board.shootAt(x, y, 520);
+                                player2Board.hideShips();
 
-                            if (hit) {
-                                if (player2Board.checkWin()) {
-                                    gameState = GameState::GameOver;
-                                    infoText.setString("PLAYER 1 WINS!");
-                                    instructionText.setString("Press R to restart");
+                                if (hit) {
+                                    if (player2Board.checkWin()) {
+                                        gameState = GameState::GameOver;
+                                        infoText.setString("PLAYER 1 WINS!");
+                                        instructionText.setString("Press R to restart");
+                                    }
+                                    else {
+                                        gameState = GameState::Player1Hit;
+                                        updateInfoText();
+                                    }
                                 }
                                 else {
-                                    gameState = GameState::Player1Hit;
+                                    waitingPlayer = 1;
+                                    gameState = GameState::WaitingForTurn;
+                                    isWaiting = true;
+                                    waitStartTime = std::chrono::steady_clock::now();
+                                    waitDuration = 0.5f;
+                                    nextStateAfterWait = GameState::Player2TurnConfirm;
                                     updateInfoText();
                                 }
                             }
-                            else {
-                                waitingPlayer = 1;
-                                gameState = GameState::WaitingForTurn;
-                                isWaiting = true;
-                                waitStartTime = std::chrono::steady_clock::now();
-                                waitDuration = 0.8f;
-                                nextStateAfterWait = GameState::Player2TurnConfirm;
-                                updateInfoText();
-                            }
                         }
+                        processingClick = false;
+                        return;
                     }
-                }
-                else if (gameState == GameState::Player2Turn || gameState == GameState::Player2Hit) {
-                    if (x >= 520) {
-                        if (player1Board.canShoot(x, y, 520)) {
-                            player1Board.showShips();
-                            bool hit = player1Board.shootAt(x, y, 520);
-                            player1Board.hideShips();
+                    else if ((gameState == GameState::Player2Turn || gameState == GameState::Player2Hit) && !isWaiting) {
+                        if (x >= 520) {
+                            if (player1Board.canShoot(x, y, 520)) {
+                                player1Board.showShips();
+                                bool hit = player1Board.shootAt(x, y, 520);
+                                player1Board.hideShips();
 
-                            if (hit) {
-                                if (player1Board.checkWin()) {
-                                    gameState = GameState::GameOver;
-                                    infoText.setString("PLAYER 2 WINS!");
-                                    instructionText.setString("Press R to restart");
+                                if (hit) {
+                                    if (player1Board.checkWin()) {
+                                        gameState = GameState::GameOver;
+                                        infoText.setString("PLAYER 2 WINS!");
+                                        instructionText.setString("Press R to restart");
+                                    }
+                                    else {
+                                        gameState = GameState::Player2Hit;
+                                        updateInfoText();
+                                    }
                                 }
                                 else {
-                                    gameState = GameState::Player2Hit;
+                                    waitingPlayer = 2;
+                                    gameState = GameState::WaitingForTurn;
+                                    isWaiting = true;
+                                    waitStartTime = std::chrono::steady_clock::now();
+                                    waitDuration = 0.5f;
+                                    nextStateAfterWait = GameState::Player1TurnConfirm;
                                     updateInfoText();
                                 }
                             }
-                            else {
-                                waitingPlayer = 2;
-                                gameState = GameState::WaitingForTurn;
-                                isWaiting = true;
-                                waitStartTime = std::chrono::steady_clock::now();
-                                waitDuration = 0.8f;
-                                nextStateAfterWait = GameState::Player1TurnConfirm;
-                                updateInfoText();
-                            }
                         }
+                        processingClick = false;
+                        return;
                     }
                 }
+
+                // PvE режим
+                if (gameMode == GameMode::PvE) {
+                    if ((gameState == GameState::Player1Turn || gameState == GameState::Player1Hit) && !isWaiting) {
+                        if (x >= 520) {
+                            if (player2Board.canShoot(x, y, 520)) {
+                                player2Board.showShips();
+                                bool hit = player2Board.shootAt(x, y, 520);
+                                player2Board.hideShips();
+
+                                if (hit) {
+                                    if (player2Board.checkWin()) {
+                                        gameState = GameState::GameOver;
+                                        infoText.setString("PLAYER 1 WINS!");
+                                        instructionText.setString("Press R to restart");
+                                    }
+                                    else {
+                                        gameState = GameState::Player1Hit;
+                                        updateInfoText();
+                                    }
+                                }
+                                else {
+                                    gameState = GameState::ComputerTurn;
+                                    isWaiting = true;
+                                    waitStartTime = std::chrono::steady_clock::now();
+                                    waitDuration = 0.3f;
+                                    nextStateAfterWait = GameState::ComputerTurn;
+                                    updateInfoText();
+                                }
+                            }
+                        }
+                        processingClick = false;
+                        return;
+                    }
+                }
+
+                processingClick = false;
+            }
+        }
+
+        if (event.type == sf::Event::MouseButtonReleased) {
+            if (event.mouseButton.button == sf::Mouse::Left) {
+                clickCooldown = false;
+                processingClick = false;
             }
         }
     }
@@ -369,8 +951,13 @@ void Game::update() {
 
         if (elapsed >= waitDuration) {
             isWaiting = false;
-            gameState = nextStateAfterWait;
-            updateInfoText();
+            if (gameState == GameState::ComputerTurn) {
+                computerTurn();
+            }
+            else {
+                gameState = nextStateAfterWait;
+                updateInfoText();
+            }
         }
     }
 }
@@ -378,13 +965,31 @@ void Game::update() {
 void Game::render() {
     window.clear(sf::Color(50, 50, 80));
 
-    // Экраны подтверждения
-    if (gameState == GameState::Player1Confirm ||
-        gameState == GameState::Player2Confirm ||
-        gameState == GameState::Player1TurnConfirm ||
-        gameState == GameState::Player2TurnConfirm) {
+    if (gameState == GameState::MainMenu) {
+        window.draw(infoText);
+        window.draw(instructionText);
+        window.draw(pvpButton);
+        window.draw(pvpButtonText);
+        window.draw(pveButton);
+        window.draw(pveButtonText);
+        window.display();
+        return;
+    }
+
+    // Экраны подтверждения "I AM PLAYER" - показываем только кнопку
+    if (gameState == GameState::Player1Confirm || gameState == GameState::Player2Confirm) {
         window.draw(button);
         window.draw(buttonText);
+        window.draw(infoText);
+        window.draw(instructionText);
+        window.display();
+        return;
+    }
+
+    // Экраны "START BATTLE" - показываем только кнопку (без полей!)
+    if (gameState == GameState::Player1TurnConfirm || gameState == GameState::Player2TurnConfirm) {
+        window.draw(startBattleButton);
+        window.draw(startBattleText);
         window.draw(infoText);
         window.draw(instructionText);
         window.display();
@@ -394,118 +999,110 @@ void Game::render() {
     // Режим расстановки
     if (gameState == GameState::Player1Placement) {
         player1Board.draw(window, 50);
-        player1Board.drawPreview(window, mousePos.x, mousePos.y, 50);
+        if (!showRandomResult) {
+            player1Board.drawPreview(window, mousePos.x, mousePos.y, 50);
+        }
         drawShipList(window, player1Board, 470);
+        window.draw(randomButton);
+        window.draw(randomButtonText);
+        window.draw(resetPlacementButton);
+        window.draw(resetPlacementText);
+        window.draw(confirmPlacementButton);
+        window.draw(confirmPlacementText);
     }
     else if (gameState == GameState::Player2Placement) {
         player2Board.draw(window, 50);
-        player2Board.drawPreview(window, mousePos.x, mousePos.y, 50);
+        if (!showRandomResult) {
+            player2Board.drawPreview(window, mousePos.x, mousePos.y, 50);
+        }
         drawShipList(window, player2Board, 470);
+        window.draw(randomButton);
+        window.draw(randomButtonText);
+        window.draw(resetPlacementButton);
+        window.draw(resetPlacementText);
+        window.draw(confirmPlacementButton);
+        window.draw(confirmPlacementText);
     }
-    // Режим игры - Игрок 1
-    else if (gameState == GameState::Player1Turn || gameState == GameState::Player1Hit) {
-        player1Board.showShips();
-        player1Board.draw(window, 50);
+    // Режим игры
+    else if (gameState == GameState::Player1Turn || gameState == GameState::Player1Hit ||
+        gameState == GameState::Player2Turn || gameState == GameState::Player2Hit ||
+        gameState == GameState::ComputerTurn ||
+        gameState == GameState::WaitingForTurn) {
 
-        player2Board.hideShips();
-        player2Board.draw(window, 520);
+        if (gameMode == GameMode::PvP) {
+            if (gameState == GameState::Player1Turn || gameState == GameState::Player1Hit || gameState == GameState::WaitingForTurn) {
+                // Ход Игрока 1 - показываем оба поля
+                player1Board.showShips();
+                player1Board.draw(window, 50);
+                player2Board.hideShips();
+                player2Board.draw(window, 520);
 
-        if (mousePos.x >= 520) {
-            player2Board.drawShootPreview(window, mousePos.x, mousePos.y, 520);
+                if ((gameState == GameState::Player1Turn || gameState == GameState::Player1Hit) && mousePos.x >= 520) {
+                    player2Board.drawShootPreview(window, mousePos.x, mousePos.y, 520);
+                }
+            }
+            else {
+                // Ход Игрока 2 - показываем оба поля
+                player2Board.showShips();
+                player2Board.draw(window, 50);
+                player1Board.hideShips();
+                player1Board.draw(window, 520);
+
+                if ((gameState == GameState::Player2Turn || gameState == GameState::Player2Hit) && mousePos.x >= 520) {
+                    player1Board.drawShootPreview(window, mousePos.x, mousePos.y, 520);
+                }
+            }
         }
-
-        sf::Text label1, label2;
-        label1.setFont(font);
-        label1.setCharacterSize(16);
-        label1.setFillColor(sf::Color::White);
-        label1.setPosition(50, 10);
-        label1.setString("YOUR SHIPS");
-        window.draw(label1);
-
-        label2.setFont(font);
-        label2.setCharacterSize(16);
-        label2.setFillColor(sf::Color::White);
-        label2.setPosition(520, 10);
-        label2.setString("ENEMY SHIPS");
-        window.draw(label2);
-
-    }
-    // Режим игры - Игрок 2
-    else if (gameState == GameState::Player2Turn || gameState == GameState::Player2Hit) {
-        player2Board.showShips();
-        player2Board.draw(window, 50);
-
-        player1Board.hideShips();
-        player1Board.draw(window, 520);
-
-        if (mousePos.x >= 520) {
-            player1Board.drawShootPreview(window, mousePos.x, mousePos.y, 520);
-        }
-
-        sf::Text label1, label2;
-        label1.setFont(font);
-        label1.setCharacterSize(16);
-        label1.setFillColor(sf::Color::White);
-        label1.setPosition(50, 10);
-        label1.setString("YOUR SHIPS");
-        window.draw(label1);
-
-        label2.setFont(font);
-        label2.setCharacterSize(16);
-        label2.setFillColor(sf::Color::White);
-        label2.setPosition(520, 10);
-        label2.setString("ENEMY SHIPS");
-        window.draw(label2);
-
-    }
-    // Ожидание переключения хода
-    else if (gameState == GameState::WaitingForTurn) {
-        if (waitingPlayer == 1) {
+        else {
+            // PvE режим
             player1Board.showShips();
             player1Board.draw(window, 50);
-
             player2Board.hideShips();
             player2Board.draw(window, 520);
 
-            sf::Text label1, label2;
-            label1.setFont(font);
-            label1.setCharacterSize(16);
-            label1.setFillColor(sf::Color::White);
-            label1.setPosition(50, 10);
-            label1.setString("YOUR SHIPS");
-            window.draw(label1);
+            if ((gameState == GameState::Player1Turn || gameState == GameState::Player1Hit) && mousePos.x >= 520) {
+                player2Board.drawShootPreview(window, mousePos.x, mousePos.y, 520);
+            }
+        }
 
-            label2.setFont(font);
-            label2.setCharacterSize(16);
-            label2.setFillColor(sf::Color::White);
-            label2.setPosition(520, 10);
-            label2.setString("ENEMY SHIPS");
-            window.draw(label2);
+        if (showComputerShot && gameState == GameState::ComputerTurn) {
+            sf::CircleShape circle(8);
+            circle.setFillColor(sf::Color(255, 100, 100));
+            circle.setOutlineThickness(2);
+            circle.setOutlineColor(sf::Color::White);
+            circle.setPosition(50 + lastComputerShot.y * 40 + 12, 50 + lastComputerShot.x * 40 + 12);
+            window.draw(circle);
+        }
+
+        sf::Text label1, label2;
+        label1.setFont(font);
+        label1.setCharacterSize(16);
+        label1.setFillColor(sf::Color::White);
+        label1.setPosition(50, 10);
+
+        label2.setFont(font);
+        label2.setCharacterSize(16);
+        label2.setFillColor(sf::Color::White);
+        label2.setPosition(520, 10);
+
+        if (gameMode == GameMode::PvP) {
+            if (gameState == GameState::Player1Turn || gameState == GameState::Player1Hit || gameState == GameState::WaitingForTurn) {
+                label1.setString("PLAYER 1 SHIPS");
+                label2.setString("PLAYER 2 SHIPS");
+            }
+            else {
+                label1.setString("PLAYER 2 SHIPS");
+                label2.setString("PLAYER 1 SHIPS");
+            }
         }
         else {
-            player2Board.showShips();
-            player2Board.draw(window, 50);
-
-            player1Board.hideShips();
-            player1Board.draw(window, 520);
-
-            sf::Text label1, label2;
-            label1.setFont(font);
-            label1.setCharacterSize(16);
-            label1.setFillColor(sf::Color::White);
-            label1.setPosition(50, 10);
             label1.setString("YOUR SHIPS");
-            window.draw(label1);
-
-            label2.setFont(font);
-            label2.setCharacterSize(16);
-            label2.setFillColor(sf::Color::White);
-            label2.setPosition(520, 10);
-            label2.setString("ENEMY SHIPS");
-            window.draw(label2);
+            label2.setString("COMPUTER SHIPS");
         }
+
+        window.draw(label1);
+        window.draw(label2);
     }
-    // Конец игры
     else if (gameState == GameState::GameOver) {
         player1Board.showShips();
         player2Board.showShips();
@@ -513,15 +1110,15 @@ void Game::render() {
         player2Board.draw(window, 520);
     }
 
-    // Текст
     if (gameState == GameState::Player1Placement || gameState == GameState::Player2Placement) {
-        infoText.setPosition(300, 510);
-        instructionText.setPosition(250, 550);
+        infoText.setPosition(300, 10);
+        instructionText.setPosition(250, 50);
         window.draw(infoText);
         window.draw(instructionText);
     }
     else if (gameState == GameState::Player1Turn || gameState == GameState::Player1Hit ||
         gameState == GameState::Player2Turn || gameState == GameState::Player2Hit ||
+        gameState == GameState::ComputerTurn ||
         gameState == GameState::WaitingForTurn) {
         infoText.setPosition(350, 630);
         instructionText.setPosition(300, 665);

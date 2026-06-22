@@ -55,6 +55,9 @@ public:
 
     void setFont(const sf::Font& f);
 
+    // Публичный для randomPlacement
+    bool placeShip(int row, int col, int size, bool horizontal);
+
 private:
     static const int SIZE = 10;
     static const int CELL_SIZE = 40;
@@ -72,7 +75,6 @@ private:
 
     void drawCell(sf::RenderWindow& window, int row, int col, int offsetX, CellState state, sf::Color color);
     bool isValidPlacement(int row, int col, int size, bool horizontal) const;
-    bool placeShip(int row, int col, int size, bool horizontal);
     void updateShipsList();
     void checkAndSinkShip(int row, int col);
     void blockAroundShip(int row, int col);

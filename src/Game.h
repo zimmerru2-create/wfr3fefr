@@ -2,8 +2,11 @@
 #include <SFML/Graphics.hpp>
 #include "Board.h"
 #include <chrono>
+#include <random>
+#include <vector>
 
 enum class GameState {
+    MainMenu,
     Player1Confirm,
     Player1Placement,
     Player2Confirm,
@@ -15,7 +18,13 @@ enum class GameState {
     Player1Hit,
     Player2Hit,
     GameOver,
-    WaitingForTurn
+    WaitingForTurn,
+    ComputerTurn
+};
+
+enum class GameMode {
+    PvP,
+    PvE
 };
 
 class Game {
@@ -30,26 +39,60 @@ private:
     void updateInfoText();
     void drawShipList(sf::RenderWindow& window, Board& board, int offsetX);
     void resetGame();
-    void switchToPlayer2Turn();
-    void switchToPlayer1Turn();
+    void resetPlacement(Board& board);
+    void randomPlacement(Board& board);
+    void computerTurn();
+    bool computerSmartShoot();
 
     sf::RenderWindow window;
     Board player1Board;
     Board player2Board;
     GameState gameState;
+    GameMode gameMode;
     bool isRunning;
     sf::Font font;
     sf::Text infoText;
     sf::Text instructionText;
+
+    // Кнопки главного меню
+    sf::RectangleShape pvpButton;
+    sf::Text pvpButtonText;
+    sf::RectangleShape pveButton;
+    sf::Text pveButtonText;
+
+    // Кнопки
     sf::RectangleShape button;
     sf::Text buttonText;
+    sf::RectangleShape randomButton;
+    sf::Text randomButtonText;
+    sf::RectangleShape resetPlacementButton;
+    sf::Text resetPlacementText;
+    sf::RectangleShape confirmPlacementButton;
+    sf::Text confirmPlacementText;
+    sf::RectangleShape startBattleButton;
+    sf::Text startBattleText;
+
     bool showPreview;
     sf::Vector2i mousePos;
+    bool showRandomResult;
+    bool clickCooldown;
+    bool processingClick;
 
-    // Для задержки без блокировки
     std::chrono::steady_clock::time_point waitStartTime;
     bool isWaiting;
     float waitDuration;
     GameState nextStateAfterWait;
     int waitingPlayer;
+
+    // Для компьютера
+    sf::Vector2i lastComputerShot;
+    bool showComputerShot;
+    int computerHitCount;
+
+    // Умный компьютер
+    std::vector<sf::Vector2i> hitCells;
+    std::vector<sf::Vector2i> possibleTargets;
+    bool isHunting;
+    sf::Vector2i huntDirection;
+    int huntStep;
 };
