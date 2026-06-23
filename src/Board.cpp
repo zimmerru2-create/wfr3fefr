@@ -105,8 +105,6 @@ bool Board::canShoot(int x, int y, int offsetX) const {
     }
 
     CellState state = grid[row][col];
-
-    // Можно стрелять только в пустые клетки или клетки с кораблями
     return (state == CellState::Empty || state == CellState::Ship);
 }
 
